@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>QR Code Generator - Two Column Layout</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            margin: 0;
+            padding: 40px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            width: 900px;
+            max-width: 95vw;
+            height: 100vh;
+            padding: 20px;
+            margin: 20px 0;
+            gap: 40px;
+            justify-content: center;
+        }
+
+        .left-panel,
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        .left-panel {
+            max-width: 400px;
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        input[type="text"],
+        input[type="file"],
+        select {
+            padding: 10px;
+            width: 100%;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            outline: none;
+            margin: 8px 0;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 15px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #a71d2a;
+        }
+
+        #logoPreview {
+            margin-top: 10px;
+            max-width: 120px;
+            max-height: 120px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            object-fit: contain;
+            display: none;
+            align-self: center;
+        }
+
+        #qrImage {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 10px;
+            background: white;
+            min-height: 280px;
+            box-sizing: border-box;
+        }
+
+        #qrImage canvas {
+            border-radius: 5px;
+            max-width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        label {
+            font-weight: 600;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <div class="left-panel">
+            <h1>QR Code Settings</h1>
+            <div class="lefe-scroll">
+                <label for="qrText">Enter Text or URL</label>
+                <input type="text" id="qrText" placeholder="Enter text or URL" />
+
+                <label for="logoUrl">Logo URL (optional)</label>
+                <input type="text" id="logoUrl" placeholder="Enter logo URL" />
+
+                <label for="logoFile">Or Upload Logo</label>
+                <input type="file" id="logoFile" accept="image/*" />
+
+                <button id="removeLogoBtn" type="button">Remove Logo</button>
+                <img id="logoPreview" alt="Logo preview" />
+
+                <label for="qrSize">Select QR Size</label>
+                <select id="qrSize">
+                    <option value="100">100 x 100</option>
+                    <option value="150">150 x 150</option>
+                    <option value="200" selected>200 x 200</option>
+                    <option value="250">250 x 250</option>
+                    <option value="300">300 x 300</option>
+                </select>
+
+                <label for="qrFrame">Select Frame Style</label>
+                <select id="qrFrame">
+                    <option value="none" selected>No Frame</option>
+                    <option value="simple">Simple Frame</option>
+                    <option value="double">Double Frame</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <h1>QR Code Preview</h1>
+            <div id="qrImage"></div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        const logoFileInput = document.getElementById('logoFile');
+        const logoUrlInput = document.getElementById('logoUrl');
+        const logoPreview = document.getElementById('logoPreview');
+        const removeLogoBtn = document.getElementById('removeLogoBtn');
+        const qrSizeSelect = document.getElementById('qrSize');
+        const qrFrameSelect = document.getElementById('qrFrame');
+        const qrTextInput = document.getElementById('qrText');
+        const qrContainer = document.getElementById('qrImage');
+
+        // Preview logo from file input
+        logoFileInput.addEventListener('change', () => {
+            if (logoFileInput.files && logoFileInput.files[0]) {
+                const file = logoFileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    logoPreview.src = e.target.result;
+                    logoPreview.style.display = 'block';
+                    generateQR();
+                };
+                reader.readAsDataURL(file);
+                logoUrlInput.value = '';
+            } else {
+                logoPreview.src = '';
+                logoPreview.style.display = 'none';
+                generateQR();
+            }
+        });
+
+        // Preview logo from URL input
+        logoUrlInput.addEventListener('input', () => {
+            const url = logoUrlInput.value.trim();
+            if (url) {
+                logoPreview.src = url;
+                logoPreview.style.display = 'block';
+                logoFileInput.value = '';
+            } else {
+                logoPreview.src = '';
+                logoPreview.style.display = 'none';
+            }
+            generateQR();
+        });
+
+        // Remove logo button
+        removeLogoBtn.addEventListener('click', () => {
+            logoFileInput.value = '';
+            logoUrlInput.value = '';
+            logoPreview.src = '';
+            logoPreview.style.display = 'none';
+            generateQR();
+        });
+
+        // Regenerate QR on input changes
+        qrTextInput.addEventListener('input', generateQR);
+        qrSizeSelect.addEventListener('change', generateQR);
+        qrFrameSelect.addEventListener('change', generateQR);
+
+        // Initial default QR code
+        window.addEventListener('load', () => {
+            qrTextInput.value = "https://www.v-norm.com";
+            generateQR();
+        });
+
+        function generateQR() {
+            const text = qrTextInput.value.trim();
+            if (!text) {
+                qrContainer.innerHTML = '';
+                return;
+            }
+
+            qrContainer.innerHTML = "";
+
+            const qrSize = parseInt(qrSizeSelect.value, 10);
+            const frame = qrFrameSelect.value;
+
+            const frameThickness = 50; // thickness of the outer frame
+            const totalSize = qrSize + frameThickness * 2;
+
+            const tempDiv = document.createElement('div');
+            new QRCode(tempDiv, {
+                text: text,
+                width: qrSize,
+                height: qrSize,
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            setTimeout(() => {
+                const qrCanvas = tempDiv.querySelector('canvas');
+                if (!qrCanvas) {
+                    qrContainer.innerHTML = '<p style="color:red;">Failed to generate QR code.</p>';
+                    return;
+                }
+
+                const finalCanvas = document.createElement('canvas');
+                finalCanvas.width = totalSize;
+                finalCanvas.height = totalSize;
+                const ctx = finalCanvas.getContext('2d');
+
+                // White background for full canvas
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, totalSize, totalSize);
+
+                // Draw QR code centered inside with frameThickness margin
+                ctx.drawImage(qrCanvas, frameThickness, frameThickness, qrSize, qrSize);
+
+                const fileInput = logoFileInput;
+                const urlInput = logoUrlInput.value.trim();
+
+                function drawLogo(src) {
+                    const logo = new Image();
+                    logo.crossOrigin = "anonymous";
+
+                    logo.onload = function () {
+                        let logoSize = Math.min(Math.max(qrSize / 4, 30), 80);
+                        const x = frameThickness + (qrSize - logoSize) / 2;
+                        const y = frameThickness + (qrSize - logoSize) / 2;
+
+                        const radius = logoSize * 0.2;
+                        ctx.fillStyle = 'white';
+                        roundRect(ctx, x - 5, y - 5, logoSize + 10, logoSize + 10, radius, true, false);
+
+                        ctx.drawImage(logo, x, y, logoSize, logoSize);
+
+                        drawFrame(ctx, totalSize, frame, frameThickness);
+
+                        qrContainer.innerHTML = '';
+                        qrContainer.appendChild(finalCanvas);
+                    };
+
+                    logo.onerror = function () {
+                        drawFrame(ctx, totalSize, frame, frameThickness);
+                        qrContainer.innerHTML = '';
+                        qrContainer.appendChild(finalCanvas);
+                    };
+
+                    logo.src = src;
+                }
+
+                function drawFrame(ctx, size, frame, thickness) {
+                    if (frame === 'none') return;
+
+                    const borderRadius = 20;
+                    const shadowColor = 'rgba(0,0,0,0.25)';
+                    const outerStrokeColor = '#000';
+                    const innerStrokeColor = '#888';
+
+                    ctx.save();
+
+                    ctx.shadowColor = shadowColor;
+                    ctx.shadowBlur = 15;
+                    ctx.shadowOffsetX = 0;
+                    ctx.shadowOffsetY = 0;
+
+                    ctx.lineJoin = 'round';
+                    ctx.lineWidth = 5;
+                    ctx.strokeStyle = outerStrokeColor;
+
+                    // Outer rounded rect (frame outside QR code)
+                    roundRect(ctx, thickness / 2, thickness / 2, size - thickness, size - thickness, borderRadius, false, true);
+
+                    if (frame === 'double') {
+                        ctx.shadowColor = 'transparent';
+                        ctx.lineWidth = 2;
+                        ctx.strokeStyle = innerStrokeColor;
+
+                        roundRect(ctx, thickness + 8, thickness + 8, size - 2 * (thickness + 8), size - 2 * (thickness + 8), borderRadius / 2, false, true);
+                    }
+
+                    ctx.restore();
+                }
+
+                if (fileInput.files && fileInput.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        drawLogo(e.target.result);
+                    };
+                    reader.readAsDataURL(fileInput.files[0]);
+                } else if (urlInput) {
+                    drawLogo(urlInput);
+                } else {
+                    drawFrame(ctx, totalSize, frame, frameThickness);
+                    qrContainer.innerHTML = '';
+                    qrContainer.appendChild(finalCanvas);
+                }
+            }, 100);
+        }
+
+        function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+            if (typeof stroke === 'undefined') stroke = true;
+            if (typeof radius === 'undefined') radius = 5;
+            if (typeof radius === 'number') {
+                radius = { tl: radius, tr: radius, br: radius, bl: radius };
+            } else {
+                const defaultRadius = { tl: 0, tr: 0, br: 0, bl: 0 };
+                for (const side in defaultRadius) {
+                    radius[side] = radius[side] || defaultRadius[side];
+                }
+            }
+            ctx.beginPath();
+            ctx.moveTo(x + radius.tl, y);
+            ctx.lineTo(x + width - radius.tr, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius.tr);
+            ctx.lineTo(x + width, y + height - radius.br);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius.br, y + height);
+            ctx.lineTo(x + radius.bl, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius.bl);
+            ctx.lineTo(x, y + radius.tl);
+            ctx.quadraticCurveTo(x, y, x + radius.tl, y);
+            ctx.closePath();
+            if (fill) ctx.fill();
+            if (stroke) ctx.stroke();
+        }
+    </script>
+</body>
+
+</html>
